@@ -112,8 +112,8 @@ class TeamRegistrationRequest(BaseModel):
     captain: CaptainInfo = Field(..., description="Captain information", alias="captain")
     viceCaptain: ViceCaptainInfo = Field(..., description="Vice-captain information", alias="viceCaptain")
 
-    # Accept list length 1..15 (for testing keep 1 allowed). If you want enforce 11, change min_length to 11.
-    players: List[PlayerInfo] = Field(..., min_length=1, max_length=15, description="List of players", alias="players")
+    # Accept list length 1..17 (for testing keep 1 allowed). If you want enforce 17, change min_length to 17.
+    players: List[PlayerInfo] = Field(..., min_length=1, max_length=17, description="List of players", alias="players")
 
     # File validation for all files (pastor letter, payment receipt, group photo)
     @field_validator('pastorLetter', 'paymentReceipt', 'groupPhoto')

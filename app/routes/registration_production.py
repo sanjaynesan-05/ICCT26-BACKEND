@@ -55,7 +55,7 @@ RETRY_AFTER_SECONDS = "5"
 
 _UUID_PATTERN = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 _PLAYER_FIELD_PATTERN = re.compile(r"^player_(\d+)_name$")
-MIN_PLAYERS = 13
+MIN_PLAYERS = 17
 MAX_PLAYERS = 17
 
 

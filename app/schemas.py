@@ -267,7 +267,7 @@ class RegistrationResponse(BaseModel):
             "church_name": "CSI St. Peter's Church",
             "captain_name": "John Doe",
             "vice_captain_name": "Jane Smith",
-            "players_count": 11,
+            "players_count": 17,
             "registered_at": "2025-11-09T09:38:00.123456",
             "email_sent": True,
             "database_saved": True
