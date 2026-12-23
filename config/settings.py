@@ -169,8 +169,8 @@ class Settings(BaseSettings):
     RETRY_DELAY: float = Field(default=0.1, description="Initial delay between retries in seconds (exponential backoff)")
     
     # ============= TEAM REGISTRATION CONSTRAINTS =============
-    MIN_PLAYERS: int = Field(default=11, description="Minimum players required per team")
-    MAX_PLAYERS: int = Field(default=15, description="Maximum players allowed per team")
+    MIN_PLAYERS: int = Field(default=17, description="Minimum players required per team")
+    MAX_PLAYERS: int = Field(default=17, description="Maximum players allowed per team")
     MIN_PLAYER_AGE: int = Field(default=15, description="Minimum player age")
     MAX_PLAYER_AGE: int = Field(default=60, description="Maximum player age")
     
