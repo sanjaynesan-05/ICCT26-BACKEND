@@ -7,9 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.responses import JSONResponse
 from typing import Optional
 import logging
+from sqlalchemy import select
 
 from database import get_db_async
 from app.services import DatabaseService
+from models import Team
 from app.utils.file_utils import fix_file_fields, fix_player_fields, clean_file_fields
 from app.utils.file_validation import sanitize_cloudinary_url
 from app.utils.cloudinary_upload import cloudinary_uploader
@@ -359,8 +361,8 @@ async def reject_team_registration(
             logger.info(f"✅ Deleted all files from /pending/{team_id}/")
         
         # Step 2: Update database
-        team = await DatabaseService.get_team(db, team_id)
-        if not team:
+        team = (await db.execute(select(Team).where(Team.team_id == team_id))).scalar_one_or_none()
+        if team is None:
             logger.warning(f"❌ Team not found: {team_id}")
             raise HTTPException(status_code=404, detail="Team not found")
         
