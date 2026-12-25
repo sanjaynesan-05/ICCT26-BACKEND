@@ -238,6 +238,80 @@ async def test_same_key_different_body_is_409_duplicate(client):
     assert res.json()["error_code"] == "DUPLICATE_SUBMISSION"
 
 
+async def test_registration_limit_counts_pending_and_confirmed_only(client, db_conn, cloud):
+    # Seed 15 counted teams plus a rejected team, which must not consume a slot.
+    with db_conn.cursor() as cur:
+        for i in range(1, 16):
+            cur.execute(
+                """INSERT INTO teams (team_id, team_name, church_name, church_name_normalized,
+                       captain_name, captain_phone, captain_email, vice_captain_name,
+                       vice_captain_phone, vice_captain_email, registration_status)
+                   VALUES (%s, %s, %s, %s, 'A B C', %s, %s, 'D E F', %s, %s, %s)""",
+                (f"ICCT-{i:03d}", f"Team {i}", f"Church {i}", f"church {i}", f"900000{i:04d}",
+                 f"captain{i}@example.com", f"900001{i:04d}", f"vice{i}@example.com",
+                 "confirmed" if i == 1 else "pending"),
+            )
+        cur.execute(
+            """INSERT INTO teams (team_id, team_name, church_name, church_name_normalized,
+                   captain_name, captain_phone, captain_email, vice_captain_name,
+                   vice_captain_phone, vice_captain_email, registration_status)
+               VALUES ('ICCT-900', 'Rejected Team', 'Rejected Church', 'rejected church',
+                       'A B C', '9000090000', 'rejected@example.com', 'D E F',
+                       '9000090001', 'rejected-vice@example.com', 'rejected')"""
+        )
+
+    availability = await client.get("/api/registration/availability")
+    assert availability.json()["data"] == {"registration_count": 15, "registration_limit": 16, "is_open": True}
+
+    accepted = await post(client, form(church="CSI Church Airport", team_name="Last Slot"))
+    assert accepted.status_code == 201, accepted.text
+    full = await client.get("/api/registration/availability")
+    assert full.json()["data"] == {"registration_count": 16, "registration_limit": 16, "is_open": False}
+
+    uploads_before = len(cloud.uploads)
+    rejected = await post(client, form(church="CSI Perur Pastorate", team_name="Too Late"))
+    assert rejected.status_code == 409
+    assert rejected.json()["error_code"] == "REGISTRATION_FULL"
+    assert rejected.json()["details"] == {"limit": 16, "count": 16}
+    assert len(cloud.uploads) == uploads_before + 1
+    assert len(cloud.deletes) == 1
+    assert fetch(db_conn, "SELECT count(*) FROM teams WHERE registration_status IN ('pending', 'confirmed')")[0][0] == 16
+
+
+async def test_rejected_team_does_not_consume_capacity(client, db_conn):
+    with db_conn.cursor() as cur:
+        for i in range(1, 17):
+            cur.execute(
+                """INSERT INTO teams (team_id, team_name, church_name, church_name_normalized,
+                       captain_name, captain_phone, captain_email, vice_captain_name,
+                       vice_captain_phone, vice_captain_email, registration_status)
+                   VALUES (%s, %s, %s, %s, 'A B C', %s, %s, 'D E F', %s, %s, 'rejected')""",
+                (f"ICCT-{i:03d}", f"Team {i}", f"Church {i}", f"church {i}", f"900000{i:04d}",
+                 f"captain{i}@example.com", f"900001{i:04d}", f"vice{i}@example.com"),
+            )
+    response = await client.get("/api/registration/availability")
+    assert response.json()["data"] == {"registration_count": 0, "registration_limit": 16, "is_open": True}
+
+
+async def test_admin_reject_updates_team_and_frees_capacity(client, db_conn, cloud, monkeypatch):
+    from app.utils.cloudinary_upload import cloudinary_uploader
+
+    async def no_pending_files(_team_id):
+        return True
+
+    monkeypatch.setattr(cloudinary_uploader, "delete_pending_files", no_pending_files)
+    registered = await post(client, form(), team_name="Airport Eagles")
+    assert registered.status_code == 201, registered.text
+    team_id = registered.json()["data"]["team_id"]
+
+    rejected = await client.put(f"/admin/teams/{team_id}/reject")
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["registration_status"] == "rejected"
+    assert fetch(db_conn, "SELECT registration_status FROM teams WHERE team_id = %s", team_id)[0][0] == "rejected"
+    availability = (await client.get("/api/registration/availability")).json()
+    assert availability["data"]["registration_count"] == 0
+
+
 async def test_missing_or_bad_idempotency_key_is_422(client):
     res = await client.post("/api/register/team", data=form(), files={"payment_receipt": ("r.png", PNG, "image/png")})
     assert res.status_code == 422

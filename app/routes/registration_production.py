@@ -52,6 +52,8 @@ _OTHER_UNIQUE = {
 }
 STALE_PROCESSING_MINUTES = 15
 RETRY_AFTER_SECONDS = "5"
+# A stable PostgreSQL advisory-lock key shared by capacity checks and inserts.
+REGISTRATION_CAPACITY_LOCK = 202716
 
 _UUID_PATTERN = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 _PLAYER_FIELD_PATTERN = re.compile(r"^player_(\d+)_name$")
@@ -379,6 +381,23 @@ async def register_team(
     # 5. One short transaction.
     team_id = None
     try:
+        # Serialize the capacity check and insert. The lock is transaction scoped,
+        # and receipt upload has already completed before we acquire it.
+        await db.execute(text("SELECT pg_advisory_xact_lock(:lock_key)"), {"lock_key": REGISTRATION_CAPACITY_LOCK})
+        registration_count = (await db.execute(
+            text("SELECT count(*) FROM teams WHERE registration_status IN ('pending', 'confirmed')")
+        )).scalar_one()
+        if registration_count >= settings.REGISTRATION_LIMIT:
+            await db.rollback()
+            await _delete_receipt(key)
+            await _mark_failed(db, record_id, ErrorCode.REGISTRATION_FULL, "Registration is full")
+            return _error(
+                ErrorCode.REGISTRATION_FULL,
+                "Registration is full. The maximum of 16 pending or confirmed teams has been reached.",
+                {"limit": settings.REGISTRATION_LIMIT, "count": registration_count},
+                status=409,
+            )
+
         number = (await db.execute(
             text("UPDATE team_sequence SET last_number = last_number + 1 WHERE id = 1 RETURNING last_number")
         )).scalar_one_or_none()
@@ -448,3 +467,25 @@ async def register_team(
     # No email here: the team is only emailed once an admin approves it
     # (PUT /admin/teams/{team_id}/confirm).
     return JSONResponse(status_code=201, content=response)
+
+
+@router.get("/registration/availability")
+async def registration_availability(db: AsyncSession = Depends(get_db_async)):
+    """Current capacity based on pending and confirmed team registrations."""
+    try:
+        registration_count = (await db.execute(
+            text("SELECT count(*) FROM teams WHERE registration_status IN ('pending', 'confirmed')")
+        )).scalar_one()
+    except Exception:
+        await db.rollback()
+        logger.exception("Could not fetch registration availability")
+        return _error(ErrorCode.DATABASE_ERROR, "Could not fetch registration availability", status=500)
+
+    return {
+        "success": True,
+        "data": {
+            "registration_count": registration_count,
+            "registration_limit": settings.REGISTRATION_LIMIT,
+            "is_open": registration_count < settings.REGISTRATION_LIMIT,
+        },
+    }
