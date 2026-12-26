@@ -13,12 +13,14 @@ Features:
 import asyncio
 import logging
 import smtplib
+import ssl
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from email.mime.application import MIMEApplication
 from concurrent.futures import ThreadPoolExecutor
 import re
 from html import escape, unescape
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from app.config import settings
 
@@ -26,6 +28,11 @@ logger = logging.getLogger(__name__)
 
 # Thread pool for async email sending
 executor = ThreadPoolExecutor(max_workers=2)
+
+
+def _configured_cc_addresses() -> List[str]:
+    """Parse the configured comma-separated copy recipients."""
+    return [address.strip() for address in settings.SMTP_CC_EMAILS.split(",") if address.strip()]
 
 
 class EmailSendError(Exception):
@@ -38,7 +45,8 @@ async def send_email_with_retry(
     subject: str,
     body: str,
     max_retries: int = 2,
-    initial_delay: float = 1.0
+    initial_delay: float = 1.0,
+    attachments: Optional[List[Tuple[str, bytes, str]]] = None,
 ) -> bool:
     """
     Send email with retry logic and exponential backoff.
@@ -60,7 +68,7 @@ async def send_email_with_retry(
             logger.info(f"📧 Sending email (attempt {retry_count + 1}/{max_retries + 1}): {to_email}")
             
             # Send in thread pool to avoid blocking
-            await _send_sync_in_executor(to_email, subject, body)
+            await _send_sync_in_executor(to_email, subject, body, attachments)
             
             logger.info(f"✅ Email sent successfully to {to_email}")
             return True
@@ -113,7 +121,12 @@ def _html_to_text(html: str) -> str:
     return "\n".join(out).strip() + "\n"
 
 
-async def _send_sync_in_executor(to_email: str, subject: str, body: str) -> None:
+async def _send_sync_in_executor(
+    to_email: str,
+    subject: str,
+    body: str,
+    attachments: Optional[List[Tuple[str, bytes, str]]] = None,
+) -> None:
     """
     Execute synchronous email sending in thread pool.
     
@@ -133,23 +146,46 @@ async def _send_sync_in_executor(to_email: str, subject: str, body: str) -> None
                 raise EmailSendError("SMTP not configured")
             
             # Create message
-            msg = MIMEMultipart('alternative')
+            msg = MIMEMultipart('mixed')
             msg['From'] = f"{settings.SMTP_FROM_NAME} <{settings.SMTP_FROM_EMAIL}>"
             msg['To'] = to_email
+            cc_addresses = _configured_cc_addresses()
+            if cc_addresses:
+                msg['Cc'] = ", ".join(cc_addresses)
             msg['Subject'] = subject
             
             # Attach body. For HTML send multipart/alternative: plain-text fallback
             # first, HTML last (clients show the last part they can render).
+            body_part = MIMEMultipart('alternative')
             if _looks_like_html(body):
-                msg.attach(MIMEText(_html_to_text(body), 'plain', 'utf-8'))
-                msg.attach(MIMEText(body, 'html', 'utf-8'))
+                body_part.attach(MIMEText(_html_to_text(body), 'plain', 'utf-8'))
+                body_part.attach(MIMEText(body, 'html', 'utf-8'))
             else:
-                msg.attach(MIMEText(body, 'plain', 'utf-8'))
+                body_part.attach(MIMEText(body, 'plain', 'utf-8'))
+            msg.attach(body_part)
+
+            for filename, content, content_type in attachments or []:
+                maintype, _, subtype = (content_type or 'application/octet-stream').partition('/')
+                if maintype != 'application':
+                    maintype, subtype = 'application', 'octet-stream'
+                attachment = MIMEApplication(content, _subtype=subtype or 'octet-stream')
+                attachment.add_header('Content-Disposition', 'attachment', filename=filename)
+                msg.attach(attachment)
             
             # Send via SMTP
-            with smtplib.SMTP(settings.SMTP_SERVER, settings.SMTP_PORT, timeout=10) as server:
-                server.starttls()
-                server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+            # Provider convention: submission on 587 uses STARTTLS; 465 uses
+            # implicit TLS. Avoid calling STARTTLS on an already TLS socket.
+            smtp_class = smtplib.SMTP_SSL if settings.SMTP_PORT == 465 else smtplib.SMTP
+            kwargs = {"timeout": 15}
+            if settings.SMTP_PORT == 465:
+                kwargs["context"] = ssl.create_default_context()
+            with smtp_class(settings.SMTP_SERVER, settings.SMTP_PORT, **kwargs) as server:
+                server.ehlo()
+                if settings.SMTP_PORT != 465:
+                    server.starttls(context=ssl.create_default_context())
+                    server.ehlo()
+                if settings.SMTP_USERNAME:
+                    server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
                 server.send_message(msg)
             
         except smtplib.SMTPException as e:

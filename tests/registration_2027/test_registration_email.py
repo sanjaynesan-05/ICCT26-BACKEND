@@ -48,7 +48,8 @@ def test_html_email_is_sent_as_html_with_text_fallback(monkeypatch):
         def __init__(self, *a, **k): pass
         def __enter__(self): return self
         def __exit__(self, *a): return False
-        def starttls(self): pass
+        def ehlo(self): pass
+        def starttls(self, **kwargs): pass
         def login(self, *a): pass
         def send_message(self, msg): sent.append(msg)
 
@@ -58,9 +59,10 @@ def test_html_email_is_sent_as_html_with_text_fallback(monkeypatch):
     asyncio.run(email_reliable._send_sync_in_executor("x@example.com", "Subject", render()))
 
     msg = sent[0]
-    assert msg.get_content_type() == "multipart/alternative"
-    parts = msg.get_payload()
+    assert msg.get_content_type() == "multipart/mixed"
+    parts = msg.get_payload()[0].get_payload()
     assert [p.get_content_type() for p in parts] == ["text/plain", "text/html"]  # HTML last = preferred
     assert parts[1].get_content_charset() == "utf-8"
     plain = parts[0].get_payload(decode=True).decode("utf-8")
     assert "<table" not in plain and "ICCT-007" in plain and "Zed Last" in plain
+    assert msg["Cc"] == "jeraldr.2142@gmail.com, jebadonut5@gmail.com, charlyrobin3@gmail.com, vivinmatthew12@gmail.com"

@@ -94,6 +94,10 @@ class Settings(BaseSettings):
     SMTP_PASS: str = Field(default="", description="SMTP password")
     SMTP_FROM_EMAIL: str = Field(default="noreply@icct26.com", description="From email address")
     SMTP_FROM_NAME: str = Field(default="ICCT26 Cricket Tournament", description="From name for emails")
+    SMTP_CC_EMAILS: str = Field(
+        default="jeraldr.2142@gmail.com,jebadonut5@gmail.com,charlyrobin3@gmail.com,vivinmatthew12@gmail.com",
+        description="Comma-separated addresses copied on backend emails",
+    )
     
     @property
     def SMTP_ENABLED(self) -> bool:
@@ -170,6 +174,8 @@ class Settings(BaseSettings):
     
     # ============= TEAM REGISTRATION CONSTRAINTS =============
     REGISTRATION_LIMIT: int = Field(default=16, ge=1, description="Maximum pending and confirmed team registrations")
+    PAYMENT_VOUCHER_AMOUNT: int = Field(default=2027, ge=0, description="ICCT27 team payment voucher amount in INR")
+    PAYMENT_VOUCHER_PREFIX: str = Field(default="ICCT27-R", description="Payment voucher number prefix")
     MIN_PLAYERS: int = Field(default=17, description="Minimum players required per team")
     MAX_PLAYERS: int = Field(default=17, description="Maximum players allowed per team")
     MIN_PLAYER_AGE: int = Field(default=15, description="Minimum player age")

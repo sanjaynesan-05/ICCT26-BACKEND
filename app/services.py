@@ -186,6 +186,9 @@ class EmailService:
             msg = MIMEMultipart('alternative')
             msg['From'] = f"{settings.SMTP_FROM_NAME} <{settings.SMTP_FROM_EMAIL}>"
             msg['To'] = to_email
+            cc_addresses = [address.strip() for address in settings.SMTP_CC_EMAILS.split(",") if address.strip()]
+            if cc_addresses:
+                msg['Cc'] = ", ".join(cc_addresses)
             msg['Subject'] = subject
             msg.attach(MIMEText(html_content, 'html'))
             
@@ -213,7 +216,8 @@ class EmailService:
         vice_captain_email: str = "",
         captain_phone: str = "",
         captain_email: str = "",
-        players: List[Dict[str, Any]] = None
+        players: List[Dict[str, Any]] = None,
+        voucher_number: str = "",
     ) -> str:
         """Create HTML email template for admin approval confirmation"""
         from html import escape
@@ -374,6 +378,12 @@ class EmailService:
                             <div class="info-value"><strong>{team_id}</strong></div>
                         </div>
                     </div>
+
+                    <div class="section">
+                        <h3>💳 Official Payment Voucher</h3>
+                        <p>Your official payment voucher is attached to this email as a PDF.</p>
+                        <p>Voucher number: <strong>{_e(voucher_number) or 'Included PDF attachment'}</strong></p>
+                    </div>
                     
                     <div class="section">
                         <h3>👤 Captain Details</h3>
@@ -483,6 +493,9 @@ class EmailService:
                 msg = MIMEMultipart('alternative')
                 msg['From'] = f"{settings.SMTP_FROM_NAME} <{settings.SMTP_FROM_EMAIL}>"
                 msg['To'] = to_email
+                cc_addresses = [address.strip() for address in settings.SMTP_CC_EMAILS.split(",") if address.strip()]
+                if cc_addresses:
+                    msg['Cc'] = ", ".join(cc_addresses)
                 msg['Subject'] = subject
                 
                 # Attach body as HTML or plain text
@@ -708,6 +721,7 @@ class DatabaseService:
                 text("""
                     UPDATE teams
                        SET registration_status = 'confirmed',
+                           confirmed_at = COALESCE(confirmed_at, CURRENT_TIMESTAMP),
                            payment_receipt = COALESCE(:payment_receipt, payment_receipt),
                            pastor_letter   = COALESCE(:pastor_letter, pastor_letter),
                            group_photo     = COALESCE(:group_photo, group_photo)
