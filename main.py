@@ -249,6 +249,27 @@ async def _ensure_hardening_tables():
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """))
+        await conn.execute(text("ALTER TABLE teams ADD COLUMN IF NOT EXISTS confirmed_at TIMESTAMP"))
+        await conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS payment_voucher_sequence (
+                id SMALLINT PRIMARY KEY,
+                last_number INTEGER NOT NULL DEFAULT 0
+            )
+        """))
+        await conn.execute(text("""
+            INSERT INTO payment_voucher_sequence (id, last_number) VALUES (1, 0)
+            ON CONFLICT (id) DO NOTHING
+        """))
+        await conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS payment_vouchers (
+                id BIGSERIAL PRIMARY KEY,
+                team_id VARCHAR(50) NOT NULL UNIQUE REFERENCES teams(team_id) ON DELETE CASCADE,
+                voucher_number VARCHAR(40) NOT NULL UNIQUE,
+                amount INTEGER NOT NULL,
+                approval_date TIMESTAMP NOT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """))
         # teams.church_name_normalized, its UNIQUE index and registration_status
         # are managed by scripts/migrate_2027.py, not at startup.
         await conn.execute(text("""

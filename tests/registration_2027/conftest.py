@@ -126,7 +126,7 @@ def cloud(monkeypatch):
     # Admin confirm moves files pending -> confirmed; don't hit Cloudinary.
     from app.utils.cloudinary_upload import cloudinary_uploader
 
-    async def fake_move(team_id, file_field_name):
+    async def fake_move(team_id, file_field_name, resource_type="image", source_public_id=None):
         return f"https://res.cloudinary.com/test/image/upload/icct27/confirmed/{team_id}/{file_field_name}.png"
     monkeypatch.setattr(cloudinary_uploader, "move_to_confirmed", fake_move)
     return fake

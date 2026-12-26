@@ -218,6 +218,20 @@ async def test_two_simultaneous_retries_of_failed_key_only_one_proceeds(client, 
     assert fetch(db_conn, "SELECT count(*) FROM teams")[0][0] == 1
 
 
+async def test_failed_upload_retry_same_key_creates_one_team(client, db_conn, cloud):
+    key = str(uuid.uuid4())
+    cloud.fail = True
+    first = await post(client, form(), key=key)
+    assert first.status_code == 503
+    assert fetch(db_conn, "SELECT state FROM idempotency_keys WHERE key = %s", key)[0][0] == "failed"
+    cloud.fail = False
+    second = await post(client, form(), key=key)
+    assert second.status_code == 201
+    replay = await post(client, form(), key=key)
+    assert replay.status_code == 201 and replay.json() == second.json()
+    assert fetch(db_conn, "SELECT count(*) FROM teams")[0][0] == 1
+
+
 async def test_stale_processing_key_is_taken_over(client, db_conn, cloud):
     key = str(uuid.uuid4())
     cloud.fail = True

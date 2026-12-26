@@ -68,6 +68,7 @@ class Team(Base):
 
     # Registration status - 'pending', 'confirmed', 'rejected'
     registration_status = Column(String(20), nullable=False, default='pending', server_default='pending', index=True)
+    confirmed_at = Column(DateTime, nullable=True)
 
     # Timestamps with server defaults
     registration_date = Column(DateTime, nullable=False, default=func.now(), server_default=func.now())

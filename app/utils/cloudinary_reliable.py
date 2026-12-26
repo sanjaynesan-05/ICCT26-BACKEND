@@ -17,6 +17,8 @@ from fastapi import UploadFile
 import cloudinary.uploader
 from concurrent.futures import ThreadPoolExecutor
 from requests.exceptions import RequestException, ConnectionError, Timeout
+from urllib3.exceptions import HTTPError as Urllib3HTTPError
+from cloudinary.exceptions import GeneralError
 
 logger = logging.getLogger(__name__)
 
@@ -70,13 +72,19 @@ async def upload_with_retry(
             logger.info(f"✅ Upload successful: {secure_url[:50]}...")
             return secure_url
             
-        except (ConnectionError, Timeout, RequestException) as e:
+        except (ConnectionError, Timeout, RequestException, Urllib3HTTPError, OSError, GeneralError) as e:
+            # Cloudinary wraps urllib3/socket failures in GeneralError, keeping
+            # the original exception in its message rather than __cause__.
+            if isinstance(e, GeneralError) and not any(
+                token in str(e).lower() for token in ("timeout", "timed out", "connection", "socket", "network")
+            ):
+                raise CloudinaryUploadError(f"Upload failed: {e}", retry_count) from e
             # Network-related errors - retry
             last_error = e
             retry_count += 1
             
             if retry_count <= max_retries:
-                delay = initial_delay * (2 ** (retry_count - 1))
+                delay = min(initial_delay * (2 ** (retry_count - 1)), 2.0)
                 logger.warning(
                     f"⚠️ Upload failed (attempt {retry_count}/{max_retries + 1}): {str(e)}"
                     f" - Retrying in {delay}s..."
@@ -126,7 +134,9 @@ async def _upload_sync_in_executor(
             upload_params = {
                 "folder": folder,
                 "resource_type": resource_type,
-                "timeout": 30
+                # SDK timeout is per attempt; bounded retries/backoff keep this
+                # path below the API's 180s request deadline.
+                "timeout": 12
             }
             
             if public_id:
