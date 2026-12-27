@@ -354,7 +354,7 @@ class EmailService:
                 
                 <div class="content">
                     <p>Dear <strong>{captain_name}</strong>,</p>
-                    <p>Great news! Your team <strong>{team_name}</strong> has been <strong>approved and confirmed</strong> for the ICCT26 Cricket Tournament. Your registration is now complete!</p>
+                    <p>Great news! Your team <strong>{team_name}</strong> has been <strong>approved and confirmed</strong> for the ICCT27 Cricket Tournament. Your registration is now complete!</p>
                     
                     <div class="section">
                         <h3>🏆 Your Team ID</h3>
@@ -449,15 +449,15 @@ class EmailService:
                         <p><strong>Website:</strong> <a href="https://icct27.netlify.app" target="_blank">icct27.netlify.app</a></p>
                         
                         <p><strong>Tournament Coordinators:</strong></p>
-                        <p>Mr. Sam Richard (Head Co-Ordinator) - <a href="tel:+919543656533" class="phone-link">+91 9543656533</a></p>
                         <p>Mr. Jebarsan (Co-Ordinator) - <a href="tel:+917806965812" class="phone-link">+91 7806965812</a></p>
                         <p>Mr. Jerald (Co-Ordinator) - <a href="tel:+917871541469" class="phone-link">+91 7871541469</a></p>
+                        <p>Mr. Vivin Matthew (Co-Ordinator) - <a href="tel:+919944481453" class="phone-link">+91 99444 81453</a></p>
                     </div>
                 </div>
                 
                 <div class="footer">
                     <p>This is an automated confirmation email. Please do not reply to this email.</p>
-                    <p>&copy; 2025 ICCT26 Cricket Tournament. All rights reserved.</p>
+                    <p>&copy; 2025 ICCT27 Cricket Tournament. All rights reserved.</p>
                 </div>
             </div>
         </body>

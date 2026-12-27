@@ -93,7 +93,7 @@ class Settings(BaseSettings):
     SMTP_USER: str = Field(default="", description="SMTP username")
     SMTP_PASS: str = Field(default="", description="SMTP password")
     SMTP_FROM_EMAIL: str = Field(default="noreply@icct26.com", description="From email address")
-    SMTP_FROM_NAME: str = Field(default="ICCT26 Cricket Tournament", description="From name for emails")
+    SMTP_FROM_NAME: str = Field(default="ICCT27 Cricket Tournament", description="From name for emails")
     SMTP_CC_EMAILS: str = Field(
         default="jeraldr.2142@gmail.com,jebadonut5@gmail.com,charlyrobin3@gmail.com,vivinmatthew12@gmail.com",
         description="Comma-separated addresses copied on backend emails",
@@ -162,7 +162,7 @@ class Settings(BaseSettings):
     APP_VERSION: str = Field(default="1.0.0", description="Application version")
     
     # ============= TOURNAMENT METADATA =============
-    TOURNAMENT_NAME: str = Field(default="ICCT26 Cricket Tournament", description="Tournament name")
+    TOURNAMENT_NAME: str = Field(default="ICCT27 Cricket Tournament", description="Tournament name")
     TOURNAMENT_DATES: str = Field(default="January 24-26, 2026", description="Tournament dates")
     TOURNAMENT_VENUE: str = Field(default="CSI St. Peter's Church Cricket Ground", description="Tournament venue")
     TOURNAMENT_LOCATION: str = Field(default="Coimbatore, Tamil Nadu", description="Tournament location")
