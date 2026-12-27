@@ -63,3 +63,20 @@ def test_approval_email_escapes_team_supplied_html():
     assert "<b>XI</b>" not in body and "Eagles &lt;b&gt;XI&lt;/b&gt;" in body
     assert "O&#x27;Brien &amp; Sons" in body
     assert "<script>" not in body
+
+
+def test_approval_email_lists_updated_tournament_coordinators():
+    from app.services import EmailService
+
+    body = EmailService.create_admin_approval_email(
+        team_name="Airport Eagles", captain_name="John Samuel", team_id="ICCT-001", players=[]
+    )
+    assert "Mr. Sam Richard" not in body
+    assert "Mr. Vivin Matthew (Co-Ordinator)" in body
+    assert "tel:+919944481453" in body and "+91 99444 81453" in body
+    assert "Mr. Jerald (Co-Ordinator)" in body and "tel:+917871541469" in body
+    assert "Mr. Jebarsan (Co-Ordinator)" in body and "tel:+917806965812" in body
+    assert body.index("Mr. Jebarsan") < body.index("Mr. Jerald") < body.index("Mr. Vivin Matthew")
+    assert "ICCT27 Cricket Tournament" in body
+    assert "ICCT26 Cricket Tournament" not in body
+    assert "2025 ICCT27 Cricket Tournament" in body
