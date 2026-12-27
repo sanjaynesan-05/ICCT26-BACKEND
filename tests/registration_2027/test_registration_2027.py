@@ -44,8 +44,8 @@ def fetch(db_conn, sql, *params):
 
 # --- happy path ----------------------------------------------------------------
 
-@pytest.mark.parametrize("count", [13, 17])
-async def test_registration_succeeds_with_13_and_17_players(client, db_conn, cloud, count):
+@pytest.mark.parametrize("count", [11, 13, 17])
+async def test_registration_succeeds_with_11_to_17_players(client, db_conn, cloud, count):
     res = await post(client, form(players=count))
     assert res.status_code == 201, res.text
     body = res.json()
@@ -69,7 +69,7 @@ async def test_empty_whatsapp_is_stored_as_null(client, db_conn):
 
 # --- validation ------------------------------------------------------------------
 
-@pytest.mark.parametrize("count", [12, 18])
+@pytest.mark.parametrize("count", [10, 18])
 async def test_wrong_player_count_is_422(client, cloud, count):
     res = await post(client, form(players=count))
     assert res.status_code == 422
@@ -334,7 +334,7 @@ async def test_missing_or_bad_idempotency_key_is_422(client):
 
 
 async def test_error_bodies_always_have_details(client):
-    res = await post(client, form(players=12))
+    res = await post(client, form(players=10))
     assert set(res.json()) == {"success", "error_code", "message", "details"}
 
 

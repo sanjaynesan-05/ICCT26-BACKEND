@@ -176,7 +176,7 @@ class Settings(BaseSettings):
     REGISTRATION_LIMIT: int = Field(default=16, ge=1, description="Maximum pending and confirmed team registrations")
     PAYMENT_VOUCHER_AMOUNT: int = Field(default=2027, ge=0, description="ICCT27 team payment voucher amount in INR")
     PAYMENT_VOUCHER_PREFIX: str = Field(default="ICCT27-R", description="Payment voucher number prefix")
-    MIN_PLAYERS: int = Field(default=17, description="Minimum players required per team")
+    MIN_PLAYERS: int = Field(default=11, description="Minimum players required per team")
     MAX_PLAYERS: int = Field(default=17, description="Maximum players allowed per team")
     MIN_PLAYER_AGE: int = Field(default=15, description="Minimum player age")
     MAX_PLAYER_AGE: int = Field(default=60, description="Maximum player age")

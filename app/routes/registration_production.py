@@ -57,8 +57,8 @@ REGISTRATION_CAPACITY_LOCK = 202716
 
 _UUID_PATTERN = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 _PLAYER_FIELD_PATTERN = re.compile(r"^player_(\d+)_name$")
-MIN_PLAYERS = 17
-MAX_PLAYERS = 17
+MIN_PLAYERS = settings.MIN_PLAYERS
+MAX_PLAYERS = settings.MAX_PLAYERS
 
 
 # ---------------------------------------------------------------------------
@@ -111,6 +111,13 @@ def _text(form: FormData, key: str) -> Optional[str]:
 def _file(form: FormData, key: str) -> Optional[UploadFile]:
     value = form.get(key)
     return value if isinstance(value, UploadFile) else None
+
+
+def _player_count_error(count: int) -> Optional[str]:
+    """Return the player-count validation message, or None for 11–17 players."""
+    if MIN_PLAYERS <= count <= MAX_PLAYERS:
+        return None
+    return f"Team must have between {MIN_PLAYERS} and {MAX_PLAYERS} players (got {count})"
 
 
 def _player_fields(form: FormData) -> Tuple[List[str], Optional[str]]:
@@ -330,9 +337,10 @@ async def register_team(
     player_keys, player_error = _player_fields(form)
     if player_error:
         return _validation_error(player_error, "players", ErrorCode.PLAYER_NAME_INVALID)
-    if not MIN_PLAYERS <= len(player_keys) <= MAX_PLAYERS:
+    player_count_error = _player_count_error(len(player_keys))
+    if player_count_error:
         return _validation_error(
-            f"Team must have between {MIN_PLAYERS} and {MAX_PLAYERS} players (got {len(player_keys)})",
+            player_count_error,
             "players",
             ErrorCode.PLAYER_COUNT_INVALID,
         )
