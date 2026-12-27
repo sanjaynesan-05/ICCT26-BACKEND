@@ -117,7 +117,14 @@ def _amount_in_words(value: int) -> str:
 
 def generate_payment_voucher_pdf(team: Dict[str, Any], voucher_number: str, amount: int, approval_date: Any) -> bytes:
     """Render one voucher using only files in the repository's `mail assests` folder."""
-    required = ["churchlogo.png", "adonailogo.png", "secretary.png", "treasurer.png", "youthConvenor.png"]
+    required = [
+        "churchlogo.png",
+        "adonailogo.png",
+        "presbyter.png",
+        "secretary.png",
+        "treasurer.png",
+        "youthConvenor.png",
+    ]
     missing = [name for name in required if not (ASSET_DIR / name).is_file()]
     if missing:
         raise FileNotFoundError(f"Payment voucher asset(s) missing: {', '.join(missing)}")
@@ -202,7 +209,7 @@ def generate_payment_voucher_pdf(team: Dict[str, Any], voucher_number: str, amou
     c.drawCentredString(page_width - 170, page_height - 262, f"Rupees {_amount_in_words(amount)} Only")
 
     signers = (
-        ("Rev. J. Paul Martin", "Presbyter & Chairman", None),
+        ("Rev. J. Paul Martin", "Presbyter & Chairman", ASSET_DIR / "presbyter.png"),
         ("E. Prasath", "Secretary", ASSET_DIR / "secretary.png"),
         ("I. Jamunarani", "Treasurer", ASSET_DIR / "treasurer.png"),
         ("Robinson Charly", "Youth Convenor", ASSET_DIR / "youthConvenor.png"),
